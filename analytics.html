@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f7fb">
+<title>Income & Outflow Charts</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f5f7fb}*{box-sizing:border-box}body{margin:0;min-height:100vh}.wrap{max-width:1080px;margin:auto;padding:38px 22px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:26px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#66728a}h1{font-size:clamp(27px,4vw,37px);letter-spacing:-.04em;margin:7px 0}.sub{font-size:14px;color:#758097;margin:0}.nav{display:flex;gap:9px;flex-wrap:wrap}.nav a{padding:10px 14px;border-radius:10px;text-decoration:none;font-size:13px;font-weight:700;background:#1d2b45;color:white}.nav a.secondary{background:white;color:#34425a;border:1px solid #e3e8f0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-bottom:18px}.card,.panel{background:white;border:1px solid #e8ecf3;border-radius:17px;box-shadow:0 8px 28px #1b2a440a}.card{padding:19px}.label{font-size:13px;color:#78849a;font-weight:600}.value{font-size:clamp(22px,3vw,29px);font-weight:750;letter-spacing:-.04em;margin-top:9px}.green{color:#16845b}.red{color:#d15b58}.dark{color:#25334c}.panel{padding:22px;margin-top:17px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}h2{font-size:17px;margin:0}.hint{font-size:12px;color:#8993a5;margin:6px 0 0}select{border:1px solid #dfe5ee;border-radius:10px;padding:10px 12px;font:inherit;font-size:13px;background:#fff;color:#26334a}
+.legend{display:flex;gap:17px;align-items:center;flex-wrap:wrap;font-size:12px;color:#69758b;margin:12px 0 4px}.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.income-dot{background:#1c9a6a}.expense-dot{background:#df716a}.chart-wrap{width:100%;overflow-x:auto}svg{display:block;width:100%;min-width:560px;height:auto;overflow:visible}.axis{stroke:#e9edf3;stroke-width:1}.axis-label{fill:#8993a5;font-size:11px}.month-label{fill:#69758b;font-size:11px}.bar-income{fill:#1c9a6a}.bar-expense{fill:#df716a}.empty{padding:48px 16px;text-align:center;color:#8791a4;font-size:14px}.footer{text-align:center;color:#9aa3b2;font-size:12px;margin-top:23px}
+@media(max-width:650px){.wrap{padding:26px 14px 44px}.cards{gap:8px}.card{padding:14px}.value{font-size:20px}.panel{padding:16px}.nav a{padding:9px 11px}}
+@media(max-width:400px){.cards{grid-template-columns:1fr}.card{padding:14px}}
+</style></head>
+<body><main class="wrap">
+<header><div><div class="eyebrow">Personal finance · Reports</div><h1>Income & Outflow Charts</h1><p class="sub">Understand your money movement month by month.</p></div><nav class="nav"><a class="secondary" href="index.html">← Transactions</a><a href="analytics.html">Reports</a></nav></header>
+<section class="cards"><article class="card"><div class="label">Yearly income</div><div class="value green" id="incomeTotal">0.00</div></article><article class="card"><div class="label">Yearly outflow</div><div class="value red" id="expenseTotal">0.00</div></article><article class="card"><div class="label">Net balance</div><div class="value dark" id="netTotal">0.00</div></article></section>
+<section class="panel"><div class="panel-head"><div><h2>Monthly income vs outflow</h2><p class="hint">Amounts are grouped by the transaction date.</p></div><select id="year" aria-label="Select year"></select></div>
+<div class="legend"><span><i class="dot income-dot"></i>Income</span><span><i class="dot expense-dot"></i>Outflow</span></div>
+<div class="chart-wrap"><svg id="chart" viewBox="0 0 900 350" role="img" aria-label="Bar chart comparing monthly income and outflow"></svg></div>
+<div class="empty" id="empty" hidden>No transactions found for this year. Add records on the Transactions page first.</div>
+</section>
+<section class="panel"><div class="panel-head"><div><h2>Monthly breakdown</h2><p class="hint">A detailed view of each month's totals.</p></div></div>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;white-space:nowrap;text-align:left"><thead><tr style="color:#8993a5;font-size:11px;text-transform:uppercase"><th style="padding:12px 9px;border-bottom:1px solid #edf0f5">Month</th><th style="padding:12px 9px;border-bottom:1px solid #edf0f5">Income</th><th style="padding:12px 9px;border-bottom:1px solid #edf0f5">Outflow</th><th style="padding:12px 9px;border-bottom:1px solid #edf0f5">Net</th></tr></thead><tbody id="breakdown"></tbody></table></div>
+</section><p class="footer">Charts use the same browser-saved records as your Transactions page.</p></main>
+<script>
+const KEY="income-outflow-transactions-v1";
+let records=[];try{records=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(records))records=[]}catch{records=[]}
+const $=id=>document.getElementById(id),fmt=n=>Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}),months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const years=[...new Set([new Date().getFullYear(),...records.map(r=>Number(String(r.date||"").slice(0,4))).filter(y=>Number.isInteger(y)&&y>0)])].sort((a,b)=>b-a);
+years.forEach(y=>{const o=document.createElement("option");o.value=y;o.textContent=y;$("year").append(o)});
+function draw(){
+ const year=Number($("year").value),data=Array.from({length:12},()=>({income:0,expense:0}));
+ records.filter(r=>String(r.date||"").slice(0,4)===String(year)).forEach(r=>{const m=Number(String(r.date).slice(5,7))-1;if(m>=0&&m<12&&Number.isFinite(Number(r.amount))){if(r.type==="income")data[m].income+=Number(r.amount);if(r.type==="expense")data[m].expense+=Number(r.amount)}});
+ const inc=data.reduce((s,m)=>s+m.income,0),exp=data.reduce((s,m)=>s+m.expense,0);
+ $("incomeTotal").textContent=fmt(inc);$("expenseTotal").textContent=fmt(exp);$("netTotal").textContent=fmt(inc-exp);
+ const has=inc!==0||exp!==0;$("empty").hidden=has;$("chart").hidden=!has;
+ const max=Math.max(1,...data.flatMap(m=>[m.income,m.expense])),top=22,base=285,plot=base-top,step=900/12,barW=17;
+ let svg='<line class="axis" x1="48" y1="'+base+'" x2="890" y2="'+base+'"/>';
+ for(let i=0;i<=4;i++){const v=max*i/4,y=base-plot*i/4;svg+='<line class="axis" x1="48" y1="'+y+'" x2="890" y2="'+y+'"/><text class="axis-label" x="40" y="'+(y+4)+'" text-anchor="end">'+(v>=1000000?(v/1000000).toFixed(1)+"m":v>=1000?(v/1000).toFixed(1)+"k":Math.round(v))+'</text>'}
+ data.forEach((m,i)=>{const center=60+i*step+step/2,hi=m.income/max*plot,he=m.expense/max*plot;svg+='<rect class="bar-income" x="'+(center-barW-2)+'" y="'+(base-hi)+'" width="'+barW+'" height="'+Math.max(0,hi)+'" rx="4"><title>'+months[i]+' income: '+fmt(m.income)+'</title></rect><rect class="bar-expense" x="'+(center+2)+'" y="'+(base-he)+'" width="'+barW+'" height="'+Math.max(0,he)+'" rx="4"><title>'+months[i]+' outflow: '+fmt(m.expense)+'</title></rect><text class="month-label" x="'+center+'" y="311" text-anchor="middle">'+months[i]+'</text>'});
+ $("chart").innerHTML=svg;
+ $("breakdown").replaceChildren();data.forEach((m,i)=>{const tr=document.createElement("tr");[months[i],fmt(m.income),fmt(m.expense),fmt(m.income-m.expense)].forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;td.style.padding="13px 9px";td.style.borderBottom="1px solid #f0f2f6";if(j===1)td.style.color="#16845b";if(j===2)td.style.color="#d15b58";if(j===3)td.style.fontWeight="700";tr.append(td)});$("breakdown").append(tr)});
+}
+$("year").addEventListener("change",draw);draw();
+window.addEventListener("storage",event=>{if(event.key===KEY){try{records=JSON.parse(event.newValue||"[]")}catch{records=[]}draw()}});
+</script></body></html>
